@@ -4,18 +4,22 @@
 
 ### `begin()`
 
-Initializes the internal RTC. begin() needs to be called before any other RTC library methods.
+Call `begin()` on each `RTCZero` object before using it. All objects share one hardware clock and alarm.
+
+The first call after power-on or a brown-out starts the clock at 00:00:00 on 1 January 2000. After a software, watchdog or external reset, the first call preserves the previous time if the RTC was in calendar mode and its clock register was nonzero.
+
+Subsequent calls during the same boot reuse the running RTC without changing its time or alarm, provided it is still enabled with the same configuration.
 
 #### Syntax
 
 ``` arduino
 rtc.begin()
+rtc.begin(resetTime)
 ```
-
 
 #### Parameters
 
-none
+- `resetTime` is optional and defaults to `false`. Pass `true` to reset the clock to 00:00:00 on 1 January 2000 and disable the alarm on any call.
 
 ### `setHours()`
 
