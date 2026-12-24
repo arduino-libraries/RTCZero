@@ -41,9 +41,20 @@ RTCZero::RTCZero()
 
 void RTCZero::begin(bool resetTime)
 {
-  uint16_t tmp_reg = 0;
-  
+  static bool initializedThisBoot = false;
+  // Calendar mode, 24-hour clock, no clear on match.
+  const uint16_t clockConfig = RTC_MODE2_CTRL_MODE_CLOCK | RTC_MODE2_CTRL_PRESCALER_DIV1024;
+
   PM->APBAMASK.reg |= PM_APBAMASK_RTC; // turn on digital interface clock
+
+  // All instances share the RTC. The reset cause still describes the last
+  // boot even if another instance has since set the time and alarm.
+  if (!resetTime && initializedThisBoot &&
+      (RTC->MODE2.CTRL.reg & RTC_MODE2_CTRL_MASK) == (clockConfig | RTC_MODE2_CTRL_ENABLE)) {
+    _configured = true;
+    return;
+  }
+
   config32kOSC();
 
   // If the RTC is in clock mode and the reset was
@@ -66,16 +77,9 @@ void RTCZero::begin(bool resetTime)
 
   RTCreset();
 
-  tmp_reg |= RTC_MODE2_CTRL_MODE_CLOCK; // set clock operating mode
-  tmp_reg |= RTC_MODE2_CTRL_PRESCALER_DIV1024; // set prescaler to 1024 for MODE2
-  tmp_reg &= ~RTC_MODE2_CTRL_MATCHCLR; // disable clear on match
-  
-  //According to the datasheet RTC_MODE2_CTRL_CLKREP = 0 for 24h
-  tmp_reg &= ~RTC_MODE2_CTRL_CLKREP; // 24h time representation
-
   RTC->MODE2.READREQ.reg &= ~RTC_READREQ_RCONT; // disable continuously mode
 
-  RTC->MODE2.CTRL.reg = tmp_reg;
+  RTC->MODE2.CTRL.reg = clockConfig;
   while (RTCisSyncing())
     ;
 
@@ -103,6 +107,7 @@ void RTCZero::begin(bool resetTime)
   while (RTCisSyncing())
     ;
 
+  initializedThisBoot = true;
   _configured = true;
 }
 
